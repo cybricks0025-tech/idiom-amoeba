@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { IconZoomIn, IconZoomOut } from "@/components/Icons";
-import { COL_LABELS, RELIC_CATALOG } from "@/lib/gameConfig";
+import { COL_LABELS, DIRECTION_META, RELIC_CATALOG } from "@/lib/gameConfig";
 import { coordKey } from "@/lib/gameEngine";
 import type {
   ActiveBomb,
@@ -381,12 +381,12 @@ export function GameBoard({
 
                       {isSelected && !pCell && (
                         <span className="absolute -top-1 -left-1 text-[8px] sm:text-[9px] leading-none px-1 py-0.5 rounded bg-accent-primary text-white font-bold shadow-xs">
-                          {direction === "H" ? "→" : "↓"}
+                          {DIRECTION_META[direction].arrow}
                         </span>
                       )}
 
                       {slotNum !== null && (
-                        <span className="hidden sm:inline absolute bottom-0 right-0.5 text-[8px] font-mono font-bold opacity-70 leading-none">
+                        <span className="absolute bottom-0 right-0.5 text-[7px] sm:text-[8px] font-mono font-bold opacity-75 leading-none">
                           {slotNum}
                         </span>
                       )}

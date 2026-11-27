@@ -2,7 +2,7 @@ export type GameMode = "dungeon" | "free" | "challenge" | "battle";
 
 export type GameState = "idle" | "playing" | "gameover";
 
-export type Direction = "H" | "V";
+export type Direction = "H" | "V" | "HR" | "VR";
 
 export type BossType = "slime" | "hourglass" | "python";
 
@@ -19,6 +19,7 @@ export interface SelectedCell {
 export interface PlacedIdiom {
   id: string;
   word: string;
+  dictKey?: string;
   row: number;
   col: number;
   direction: Direction;
@@ -102,6 +103,8 @@ export interface PreviewResult {
   alignedStart: SelectedCell;
   alignedIndex: number;
   normalizedWord: string;
+  matchedDictKey: string;
+  suggestedDirection: Direction | null;
   cells: PreviewCell[];
   isValid: boolean;
   errorReason: string | null;

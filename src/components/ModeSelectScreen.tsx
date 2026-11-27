@@ -115,9 +115,9 @@ export function ModeSelectScreen({ highScores, onStartMode }: ModeSelectScreenPr
 
         <div className="mt-3.5 pt-3.5 border-t border-panel-border grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-text-secondary leading-relaxed">
           <div className="space-y-1.5">
-            <h3 className="font-bold text-text-primary">智慧對齊與接龍</h3>
+            <h3 className="font-bold text-text-primary">智慧對齊與四方向接龍</h3>
             <p>
-              僅支援 <strong>→ 橫向</strong> 與 <strong>↓ 縱向</strong>。點擊盤面既有漢字（如「天」）並輸入「海闊天空」，系統自動將「天」字精準對齊該格；支援簡體自動轉繁體。同一局（地牢為同一章）每個成語限用 1 次。
+              支援 <strong>→ 向右、↓ 向下、← 向左、↑ 向上</strong> 四個方向自由書寫！點擊盤面既有漢字（如「天」）並輸入「海闊天空」，系統自動將「天」字精準對齊該格；採台灣常用成語題庫且支援簡繁與常見異體寬容。同一局（地牢為同一章）每個成語限用 1 次。
             </p>
           </div>
 

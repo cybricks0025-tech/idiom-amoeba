@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { formatCoordLabel } from "@/lib/gameEngine";
+import { DIRECTION_META } from "@/lib/gameConfig";
+import { findIdiomDetail, formatCoordLabel } from "@/lib/gameEngine";
 import type { IdiomDetail, LogEntry, PlacedIdiom } from "@/types/game";
 
 interface InspectorContentProps {
@@ -92,7 +93,7 @@ export function InspectorContent({
             ) : (
               <div className="flex flex-col gap-4">
                 {selectedCellIdioms.map((item) => {
-                  const details = idiomsDetails[item.word];
+                  const details = findIdiomDetail(item.word, idiomsDetails);
                   const examples = normalizeExamples(details?.examples);
 
                   return (
@@ -187,7 +188,7 @@ export function InspectorContent({
                     )}
                   </div>
                   <span className="font-mono tabular-nums text-[11px] text-text-secondary">
-                    {formatCoordLabel(item.row, item.col)} {item.direction === "H" ? "→" : "↓"} · +{item.score}
+                    {formatCoordLabel(item.row, item.col)} {DIRECTION_META[item.direction].arrow} · +{item.score}
                   </span>
                 </button>
               ))

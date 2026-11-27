@@ -1,4 +1,50 @@
-import type { BossType, ChapterConfig, GameMode, HighScores, RelicDef, RelicId } from "@/types/game";
+import type { BossType, ChapterConfig, Direction, GameMode, HighScores, RelicDef, RelicId } from "@/types/game";
+
+export const DIRECTION_ORDER: Direction[] = ["H", "V", "HR", "VR"];
+
+export const DIRECTION_META: Record<
+  Direction,
+  { arrow: string; label: string; shortLabel: string; desc: string }
+> = {
+  H: { arrow: "→", label: "向右", shortLabel: "右", desc: "左 → 右" },
+  V: { arrow: "↓", label: "向下", shortLabel: "下", desc: "上 → 下" },
+  HR: { arrow: "←", label: "向左", shortLabel: "左", desc: "右 → 左" },
+  VR: { arrow: "↑", label: "向上", shortLabel: "上", desc: "下 → 上" },
+};
+
+export const TAIWAN_VARIANT_PAIRS: Array<[string, string]> = [
+  ["台", "臺"],
+  ["秘", "祕"],
+  ["污", "汙"],
+  ["濕", "溼"],
+  ["飢", "饑"],
+  ["跡", "蹟"],
+  ["裡", "裏"],
+  ["為", "爲"],
+  ["唇", "脣"],
+  ["著", "着"],
+  ["啟", "啓"],
+  ["峰", "峯"],
+  ["群", "羣"],
+  ["床", "牀"],
+  ["嘆", "歎"],
+  ["閒", "閑"],
+  ["鑑", "鑒"],
+  ["吃", "喫"],
+  ["樑", "梁"],
+  ["豔", "艷"],
+  ["綵", "彩"],
+  ["採", "采"],
+  ["岳", "嶽"],
+  ["衛", "衞"],
+  ["線", "綫"],
+  ["眾", "衆"],
+  ["匯", "彙"],
+  ["雕", "鵰"],
+  ["沉", "沈"],
+  ["衝", "沖"],
+  ["號", "嚎"],
+];
 
 export const COL_LABELS = [
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",

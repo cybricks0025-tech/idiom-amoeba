@@ -1,8 +1,10 @@
 import {
   COL_LABELS,
   COLOR_CHARS,
+  DIRECTION_ORDER,
   PYTHON_BODY_CHARS,
   STARTING_IDIOMS,
+  TAIWAN_VARIANT_PAIRS,
 } from "@/lib/gameConfig";
 import type {
   ActiveBomb,
@@ -10,6 +12,7 @@ import type {
   Direction,
   GameMode,
   GridCoord,
+  IdiomDetail,
   Nutrient,
   PlacedIdiom,
   PreviewCell,
@@ -47,6 +50,11 @@ export function isGridEmpty(grid: string[][]): boolean {
   return grid.every((row) => row.every((cell) => cell === ""));
 }
 
+export function cycleDirection(dir: Direction): Direction {
+  const idx = DIRECTION_ORDER.indexOf(dir);
+  return DIRECTION_ORDER[(idx + 1) % DIRECTION_ORDER.length];
+}
+
 export function getCoordinatesForWord(
   row: number,
   col: number,
@@ -55,12 +63,105 @@ export function getCoordinatesForWord(
 ): GridCoord[] {
   const coords: GridCoord[] = [];
   for (let i = 0; i < wordLength; i++) {
-    coords.push({
-      r: dir === "H" ? row : row + i,
-      c: dir === "H" ? col + i : col,
-    });
+    const r = dir === "H" || dir === "HR" ? row : dir === "V" ? row + i : row - i;
+    const c = dir === "V" || dir === "VR" ? col : dir === "H" ? col + i : col - i;
+    coords.push({ r, c });
   }
   return coords;
+}
+
+export function doesIdiomCoverCell(
+  item: PlacedIdiom,
+  row: number,
+  col: number
+): boolean {
+  const coords = getCoordinatesForWord(
+    item.row,
+    item.col,
+    item.word.length,
+    item.direction
+  );
+  return coords.some((co) => co.r === row && co.c === col);
+}
+
+const VARIANT_ALTS_MAP = (() => {
+  const m = new Map<string, string>();
+  for (const [a, b] of TAIWAN_VARIANT_PAIRS) {
+    m.set(a, b);
+    m.set(b, a);
+  }
+  return m;
+})();
+
+function getTaiwanVariantCandidates(word: string): string[] {
+  const chars = word.split("");
+  const variantPositions: Array<{ idx: number; alt: string }> = [];
+  for (let i = 0; i < chars.length; i++) {
+    const alt = VARIANT_ALTS_MAP.get(chars[i]);
+    if (alt) variantPositions.push({ idx: i, alt });
+  }
+  if (variantPositions.length === 0) return [];
+
+  const results: string[] = [];
+  const totalCombos = Math.min(16, 1 << variantPositions.length);
+  for (let mask = 1; mask < totalCombos; mask++) {
+    const next = [...chars];
+    for (let bit = 0; bit < variantPositions.length; bit++) {
+      if ((mask & (1 << bit)) !== 0) {
+        next[variantPositions[bit].idx] = variantPositions[bit].alt;
+      }
+    }
+    results.push(next.join(""));
+  }
+  return results;
+}
+
+export function resolveTaiwanIdiom(
+  rawWord: string,
+  charMap: Record<string, string>,
+  idiomsWords: Set<string>,
+  loadingDict: boolean
+): { displayWord: string; dictKey: string; isDictValid: boolean } {
+  const trimmed = rawWord.trim();
+  if (!trimmed) {
+    return { displayWord: "", dictKey: "", isDictValid: false };
+  }
+
+  if (loadingDict) {
+    return {
+      displayWord: convertToTraditional(trimmed, charMap),
+      dictKey: trimmed,
+      isDictValid: true,
+    };
+  }
+
+  if (idiomsWords.has(trimmed)) {
+    return { displayWord: trimmed, dictKey: trimmed, isDictValid: true };
+  }
+
+  const trad = convertToTraditional(trimmed, charMap);
+  if (idiomsWords.has(trad)) {
+    return { displayWord: trad, dictKey: trad, isDictValid: true };
+  }
+
+  for (const variant of getTaiwanVariantCandidates(trad)) {
+    if (idiomsWords.has(variant)) {
+      return { displayWord: trad, dictKey: variant, isDictValid: true };
+    }
+  }
+
+  return { displayWord: trad, dictKey: trad, isDictValid: false };
+}
+
+export function findIdiomDetail(
+  word: string,
+  idiomsDetails: Record<string, IdiomDetail>
+): IdiomDetail | undefined {
+  if (idiomsDetails[word]) return idiomsDetails[word];
+  for (const variant of getTaiwanVariantCandidates(word)) {
+    if (idiomsDetails[variant]) return idiomsDetails[variant];
+  }
+  return undefined;
 }
 
 /**
@@ -199,25 +300,37 @@ export function inferPreferredDirection(
   history: PlacedIdiom[],
   currentDir: Direction
 ): Direction {
-  let hasH = false;
-  let hasV = false;
+  let hasHoriz = false;
+  let hasVert = false;
 
   for (const item of history) {
-    const len = item.word.length;
-    if (item.direction === "H") {
-      if (item.row === row && col >= item.col && col < item.col + len) {
-        hasH = true;
-      }
+    if (!doesIdiomCoverCell(item, row, col)) continue;
+    if (item.direction === "H" || item.direction === "HR") {
+      hasHoriz = true;
     } else {
-      if (item.col === col && row >= item.row && row < item.row + len) {
-        hasV = true;
-      }
+      hasVert = true;
     }
   }
 
-  if (hasH && !hasV) return "V";
-  if (hasV && !hasH) return "H";
+  const currentIsHoriz = currentDir === "H" || currentDir === "HR";
+  if (hasHoriz && !hasVert) {
+    return currentIsHoriz ? "V" : currentDir;
+  }
+  if (hasVert && !hasHoriz) {
+    return !currentIsHoriz ? "H" : currentDir;
+  }
   return currentDir;
+}
+
+function getAlignedStartForDirection(
+  selectedCell: SelectedCell,
+  idx: number,
+  dir: Direction
+): SelectedCell {
+  if (dir === "H") return { row: selectedCell.row, col: selectedCell.col - idx };
+  if (dir === "V") return { row: selectedCell.row - idx, col: selectedCell.col };
+  if (dir === "HR") return { row: selectedCell.row, col: selectedCell.col + idx };
+  return { row: selectedCell.row + idx, col: selectedCell.col };
 }
 
 /**
@@ -258,9 +371,8 @@ export function resolveAlignedStart(
   let firstInBounds: { start: SelectedCell; alignedIndex: number } | null = null;
 
   for (const idx of candidateIndices) {
-    const startR = dir === "H" ? selectedCell.row : selectedCell.row - idx;
-    const startC = dir === "H" ? selectedCell.col - idx : selectedCell.col;
-    const coords = getCoordinatesForWord(startR, startC, word.length, dir);
+    const start = getAlignedStartForDirection(selectedCell, idx, dir);
+    const coords = getCoordinatesForWord(start.row, start.col, word.length, dir);
 
     const inBounds = coords.every(
       (co) => co.r >= 0 && co.r < size && co.c >= 0 && co.c < colSize
@@ -268,7 +380,7 @@ export function resolveAlignedStart(
     if (!inBounds) continue;
 
     if (!firstInBounds) {
-      firstInBounds = { start: { row: startR, col: startC }, alignedIndex: idx };
+      firstInBounds = { start, alignedIndex: idx };
     }
 
     const hasClash = coords.some((co, j) => {
@@ -281,7 +393,7 @@ export function resolveAlignedStart(
     });
 
     if (!hasClash) {
-      return { start: { row: startR, col: startC }, alignedIndex: idx };
+      return { start, alignedIndex: idx };
     }
   }
 
@@ -289,10 +401,7 @@ export function resolveAlignedStart(
 
   const fallbackIdx = candidateIndices[0];
   return {
-    start: {
-      row: dir === "H" ? selectedCell.row : selectedCell.row - fallbackIdx,
-      col: dir === "H" ? selectedCell.col - fallbackIdx : selectedCell.col,
-    },
+    start: getAlignedStartForDirection(selectedCell, fallbackIdx, dir),
     alignedIndex: fallbackIdx,
   };
 }
@@ -320,6 +429,7 @@ export interface EvaluatePlacementParams {
   relics: RelicId[];
   hp: number;
   maxHp: number;
+  skipSuggestion?: boolean;
 }
 
 export function evaluatePlacement(params: EvaluatePlacementParams): PreviewResult | null {
@@ -346,12 +456,20 @@ export function evaluatePlacement(params: EvaluatePlacementParams): PreviewResul
     relics,
     hp,
     maxHp,
+    skipSuggestion = false,
   } = params;
 
   const trimmedRaw = rawWord.trim();
   if (!trimmedRaw) return null;
 
-  const normalizedWord = convertToTraditional(trimmedRaw, charMap);
+  const resolvedIdiom = resolveTaiwanIdiom(
+    trimmedRaw,
+    charMap,
+    idiomsWords,
+    loadingDict
+  );
+  const normalizedWord = resolvedIdiom.displayWord;
+  const matchedDictKey = resolvedIdiom.dictKey;
   const hasNonChinese = /[^\u4e00-\u9fa5]/.test(normalizedWord);
 
   const bossCellKeys = new Set(
@@ -482,8 +600,8 @@ export function evaluatePlacement(params: EvaluatePlacementParams): PreviewResul
   const gridEmpty = !boardHasPlayerLetters;
   const hasOverlap = overlapsCount > 0;
   const validLength = normalizedWord.length === 4 || normalizedWord.length === 5;
-  const isDictValid = loadingDict || idiomsWords.has(normalizedWord);
-  const isDuplicate = usedWords.has(normalizedWord);
+  const isDictValid = resolvedIdiom.isDictValid;
+  const isDuplicate = usedWords.has(normalizedWord) || usedWords.has(matchedDictKey);
 
   let errorReason: string | null = null;
   if (hasNonChinese) {
@@ -498,7 +616,7 @@ export function evaluatePlacement(params: EvaluatePlacementParams): PreviewResul
         ? `「${normalizedWord}」在本章已使用過`
         : `「${normalizedWord}」在本局已使用過`;
   } else if (!inBounds) {
-    errorReason = "部分字元超出棋盤邊界（可嘗試切換方向）";
+    errorReason = "部分字元超出棋盤邊界";
   } else if (hasClash) {
     errorReason = clashDesc || "與盤面障礙或既有字元衝突";
   } else if (!gridEmpty && !hasOverlap) {
@@ -514,6 +632,29 @@ export function evaluatePlacement(params: EvaluatePlacementParams): PreviewResul
     inBounds &&
     !hasClash &&
     (gridEmpty || hasOverlap);
+
+  let suggestedDirection: Direction | null = null;
+  if (
+    !skipSuggestion &&
+    !isValid &&
+    !hasNonChinese &&
+    validLength &&
+    (loadingDict || isDictValid) &&
+    !isDuplicate
+  ) {
+    for (const altDir of DIRECTION_ORDER) {
+      if (altDir === direction) continue;
+      const altPreview = evaluatePlacement({
+        ...params,
+        direction: altDir,
+        skipSuggestion: true,
+      });
+      if (altPreview?.isValid) {
+        suggestedDirection = altDir;
+        break;
+      }
+    }
+  }
 
   // Scoring estimation (aligned with unified formula)
   const baseWordScore = normalizedWord.length === 5 ? 90 : 60;
@@ -630,6 +771,8 @@ export function evaluatePlacement(params: EvaluatePlacementParams): PreviewResul
     alignedStart,
     alignedIndex,
     normalizedWord,
+    matchedDictKey,
+    suggestedDirection,
     cells,
     isValid,
     errorReason,
@@ -896,6 +1039,7 @@ export interface HintSuggestion {
 export function findSmartHint(params: {
   grid: string[][];
   charIndex: Map<string, string[]>;
+  preferredWords?: Set<string>;
   usedWords: Set<string>;
   rockCells: Set<string>;
   inkCells: Record<string, number>;
@@ -909,6 +1053,7 @@ export function findSmartHint(params: {
   const {
     grid,
     charIndex,
+    preferredWords,
     usedWords,
     rockCells,
     inkCells,
@@ -948,6 +1093,7 @@ export function findSmartHint(params: {
     playerCells,
     grid,
     charIndex,
+    preferredWords,
     usedWords,
     rockCells,
     inkCells,
@@ -965,6 +1111,7 @@ function findHintInTiers(
   playerCells: Array<{ r: number; c: number; char: string }>,
   grid: string[][],
   charIndex: Map<string, string[]>,
+  preferredWords: Set<string> | undefined,
   usedWords: Set<string>,
   rockCells: Set<string>,
   inkCells: Record<string, number>,
@@ -979,6 +1126,49 @@ function findHintInTiers(
   const sizeR = grid.length;
   const sizeC = grid[0]?.length || sizeR;
 
+  const tryWordOnCell = (
+    cell: { r: number; c: number; char: string },
+    word: string,
+    predicate: (coords: GridCoord[]) => boolean,
+    reason: string
+  ): HintSuggestion | null => {
+    const forwardDirs: Direction[] = Math.random() < 0.5 ? ["H", "V"] : ["V", "H"];
+    const reverseDirs: Direction[] = Math.random() < 0.5 ? ["HR", "VR"] : ["VR", "HR"];
+    const dirs: Direction[] = [...forwardDirs, ...reverseDirs];
+
+    for (let idx = 0; idx < word.length; idx++) {
+      if (word[idx] !== cell.char) continue;
+      for (const dir of dirs) {
+        const start = getAlignedStartForDirection(
+          { row: cell.r, col: cell.c },
+          idx,
+          dir
+        );
+        const coords = getCoordinatesForWord(start.row, start.col, word.length, dir);
+
+        const ok = coords.every((co, j) => {
+          if (co.r < 0 || co.r >= sizeR || co.c < 0 || co.c >= sizeC) return false;
+          const k = coordKey(co.r, co.c);
+          if (rockCells.has(k) || (inkCells[k] ?? 0) > 0 || bossCellKeys.has(k)) {
+            return false;
+          }
+          const existing = grid[co.r][co.c];
+          return existing === "" || existing === word[j];
+        });
+
+        if (!ok || !predicate(coords)) continue;
+
+        return {
+          word,
+          start,
+          direction: dir,
+          reason,
+        };
+      }
+    }
+    return null;
+  };
+
   const search = (
     cells: Array<{ r: number; c: number; char: string }>,
     predicate: (coords: GridCoord[]) => boolean,
@@ -986,6 +1176,31 @@ function findHintInTiers(
     exhaustive = false
   ): HintSuggestion | null => {
     const ordered = [...cells].sort(() => Math.random() - 0.5);
+
+    // Pass 1: Prefer common Taiwan idioms (教育部《成語典》 & 台灣常用成語)
+    if (preferredWords && preferredWords.size > 0) {
+      for (const cell of ordered) {
+        const candidates = charIndex.get(cell.char);
+        if (!candidates || candidates.length === 0) continue;
+        const preferredCandidates = candidates.filter(
+          (w) => preferredWords.has(w) && !usedWords.has(w)
+        );
+        if (preferredCandidates.length === 0) continue;
+
+        const offset = Math.floor(Math.random() * preferredCandidates.length);
+        const limit = exhaustive
+          ? preferredCandidates.length
+          : Math.min(preferredCandidates.length, 220);
+
+        for (let s = 0; s < limit; s++) {
+          const word = preferredCandidates[(offset + s) % preferredCandidates.length];
+          const hit = tryWordOnCell(cell, word, predicate, reason);
+          if (hit) return hit;
+        }
+      }
+    }
+
+    // Pass 2: Fallback to full dictionary
     for (const cell of ordered) {
       const candidates = charIndex.get(cell.char);
       if (!candidates || candidates.length === 0) continue;
@@ -995,35 +1210,8 @@ function findHintInTiers(
       for (let s = 0; s < limit; s++) {
         const word = candidates[(offset + s) % candidates.length];
         if (usedWords.has(word)) continue;
-
-        const dirs: Direction[] = Math.random() < 0.5 ? ["H", "V"] : ["V", "H"];
-        for (let idx = 0; idx < word.length; idx++) {
-          if (word[idx] !== cell.char) continue;
-          for (const dir of dirs) {
-            const startR = dir === "H" ? cell.r : cell.r - idx;
-            const startC = dir === "H" ? cell.c - idx : cell.c;
-            const coords = getCoordinatesForWord(startR, startC, word.length, dir);
-
-            const ok = coords.every((co, j) => {
-              if (co.r < 0 || co.r >= sizeR || co.c < 0 || co.c >= sizeC) return false;
-              const k = coordKey(co.r, co.c);
-              if (rockCells.has(k) || (inkCells[k] ?? 0) > 0 || bossCellKeys.has(k)) {
-                return false;
-              }
-              const existing = grid[co.r][co.c];
-              return existing === "" || existing === word[j];
-            });
-
-            if (!ok || !predicate(coords)) continue;
-
-            return {
-              word,
-              start: { row: startR, col: startC },
-              direction: dir,
-              reason,
-            };
-          }
-        }
+        const hit = tryWordOnCell(cell, word, predicate, reason);
+        if (hit) return hit;
       }
     }
     return null;

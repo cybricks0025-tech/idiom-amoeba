@@ -120,10 +120,26 @@ export function IconArrowRight({ className = "w-4 h-4" }: IconProps) {
   );
 }
 
+export function IconArrowLeftDir({ className = "w-4 h-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...baseProps}>
+      <path d="M19 12H5M11 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
 export function IconArrowDown({ className = "w-4 h-4" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} {...baseProps}>
       <path d="M12 5v14M6 13l6 6 6-6" />
+    </svg>
+  );
+}
+
+export function IconArrowUp({ className = "w-4 h-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...baseProps}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
     </svg>
   );
 }

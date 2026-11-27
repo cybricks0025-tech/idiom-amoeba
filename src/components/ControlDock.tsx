@@ -3,13 +3,15 @@
 import React from "react";
 import {
   IconArrowDown,
+  IconArrowLeftDir,
   IconArrowRight,
+  IconArrowUp,
   IconClose,
   IconLightbulb,
 } from "@/components/Icons";
 import { InspectorContent } from "@/components/InspectorContent";
-import { RELIC_CATALOG } from "@/lib/gameConfig";
-import { formatCoordLabel } from "@/lib/gameEngine";
+import { DIRECTION_META, DIRECTION_ORDER, RELIC_CATALOG } from "@/lib/gameConfig";
+import { cycleDirection, formatCoordLabel } from "@/lib/gameEngine";
 import type {
   Direction,
   GameMode,
@@ -112,10 +114,10 @@ export function ControlDock({
       }
     } else if (e.key === "Tab") {
       e.preventDefault();
-      onDirectionChange(direction === "H" ? "V" : "H");
+      onDirectionChange(cycleDirection(direction));
     } else if ((e.key === " " || e.key === "Spacebar") && inputWord.length === 0) {
       e.preventDefault();
-      onDirectionChange(direction === "H" ? "V" : "H");
+      onDirectionChange(cycleDirection(direction));
     }
   };
 
@@ -148,33 +150,44 @@ export function ControlDock({
             )}
           </div>
 
-          <div className="inline-flex rounded-xl bg-surface-subtle p-0.5 border border-panel-border">
-            <button
-              type="button"
-              disabled={!selectedCell || gameState !== "playing"}
-              onClick={() => onDirectionChange("H")}
-              className={`compact-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
-                direction === "H"
-                  ? "bg-accent-primary text-white shadow-2xs"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              <IconArrowRight className="w-3.5 h-3.5" />
-              <span>橫向</span>
-            </button>
-            <button
-              type="button"
-              disabled={!selectedCell || gameState !== "playing"}
-              onClick={() => onDirectionChange("V")}
-              className={`compact-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
-                direction === "V"
-                  ? "bg-accent-primary text-white shadow-2xs"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              <IconArrowDown className="w-3.5 h-3.5" />
-              <span>縱向</span>
-            </button>
+          <div
+            role="group"
+            aria-label="選擇成語輸入方向"
+            className="inline-flex items-center rounded-xl bg-surface-subtle p-0.5 border border-panel-border"
+          >
+            {DIRECTION_ORDER.map((dir) => {
+              const meta = DIRECTION_META[dir];
+              const active = direction === dir;
+              const Icon =
+                dir === "H"
+                  ? IconArrowRight
+                  : dir === "V"
+                  ? IconArrowDown
+                  : dir === "HR"
+                  ? IconArrowLeftDir
+                  : IconArrowUp;
+              return (
+                <button
+                  key={dir}
+                  type="button"
+                  disabled={!selectedCell || gameState !== "playing"}
+                  onClick={() => onDirectionChange(dir)}
+                  aria-label={`${meta.label}（${meta.desc}）`}
+                  aria-pressed={active}
+                  title={`${meta.label}（${meta.desc}）`}
+                  className={`compact-chip inline-flex items-center justify-center w-8 h-7 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                    active
+                      ? "bg-accent-primary text-white shadow-2xs"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </button>
+              );
+            })}
+            <span className="text-[11px] font-medium text-text-secondary px-2 select-none">
+              {DIRECTION_META[direction].label}
+            </span>
           </div>
         </div>
 
@@ -247,7 +260,19 @@ export function ControlDock({
                   )}
                 </div>
               ) : (
-                <span className="font-medium">{preview.errorReason}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{preview.errorReason}</span>
+                  {preview.suggestedDirection && (
+                    <button
+                      type="button"
+                      onClick={() => onDirectionChange(preview.suggestedDirection!)}
+                      className="compact-chip shrink-0 px-2 py-0.5 rounded-md bg-panel-bg border border-panel-border text-[11px] font-bold text-accent-primary hover:border-accent-primary cursor-pointer"
+                    >
+                      改用 {DIRECTION_META[preview.suggestedDirection].arrow}{" "}
+                      {DIRECTION_META[preview.suggestedDirection].label}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           ) : (

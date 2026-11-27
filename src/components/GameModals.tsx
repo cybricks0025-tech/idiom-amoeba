@@ -313,17 +313,17 @@ export function GameModals({
 
           <div className="space-y-3 text-xs sm:text-sm text-text-secondary leading-relaxed">
             <div>
-              <h2 className="font-bold text-text-primary mb-1">1. 智慧對齊與雙向放置</h2>
+              <h2 className="font-bold text-text-primary mb-1">1. 智慧對齊與四方向放置</h2>
               <p>
-                僅支援 <strong>→ 橫向</strong> 與 <strong>↓ 縱向</strong>。點擊盤面既有字元（如「天」）後輸入「海闊天空」，系統會自動將「天」字對齊至選中格。再次點擊同一格或按{" "}
-                <kbd className="px-1 border rounded bg-surface-subtle">Space</kbd> 可切換方向。
+                支援 <strong>→ 向右、↓ 向下、← 向左、↑ 向上</strong> 四個輸入方向。點擊盤面既有字元（如「天」）後輸入「海闊天空」，系統會自動將「天」字對齊至選中格。再次點擊同一格或按{" "}
+                <kbd className="px-1 border rounded bg-surface-subtle">Space</kbd> 可循環切換方向。
               </p>
             </div>
 
             <div>
-              <h2 className="font-bold text-text-primary mb-1">2. 重疊接龍與不重複原則</h2>
+              <h2 className="font-bold text-text-primary mb-1">2. 台灣成語接龍與不重複原則</h2>
               <p>
-                除首詞外，每個 4–5 字成語皆須與盤面既有漢字至少共用 1 字（支援簡繁自動轉換）。同一盤面（地牢模式為同一章節）每個成語限用 1 次。
+                除首詞外，每個 4–5 字成語皆須與盤面既有漢字至少共用 1 字（採台灣常用成語題庫，支援簡繁轉換與常見異體字）。同一盤面（地牢模式為同一章節）每個成語限用 1 次。
               </p>
             </div>
 

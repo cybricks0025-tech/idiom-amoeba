@@ -19,6 +19,7 @@ import {
   CHALLENGE_TIME_CAP,
   DEFAULT_GRID_SIZE,
   DEFAULT_HIGHSCORES,
+  DIRECTION_META,
   DUNGEON_INITIAL_HINTS,
   DUNGEON_INITIAL_HP,
   DUNGEON_MAX_CAP_HP,
@@ -36,6 +37,8 @@ import {
   computePythonNextMove,
   coordKey,
   createEmptyGrid,
+  cycleDirection,
+  doesIdiomCoverCell,
   evaluatePlacement,
   findSmartHint,
   formatCoordLabel,
@@ -134,6 +137,7 @@ export default function Home() {
 
   // --- Dictionary & Index ---
   const [idiomsWords, setIdiomsWords] = useState<Set<string>>(() => new Set());
+  const [preferredWords, setPreferredWords] = useState<Set<string>>(() => new Set());
   const [charIndex, setCharIndex] = useState<Map<string, string[]>>(() => new Map());
   const [idiomsDetails, setIdiomsDetails] = useState<Record<string, IdiomDetail>>({});
   const [charMap, setCharMap] = useState<Record<string, string>>({});
@@ -347,7 +351,7 @@ export default function Home() {
   // --- Dictionary Load on Mount ---
   useEffect(() => {
     const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
-    const version = "2.0";
+    const version = "2.1";
 
     Promise.all([
       fetch(`${basePath}/idioms_words.json?v=${version}`).then((r) => {
@@ -375,10 +379,18 @@ export default function Home() {
       .then((r) => (r.ok ? (r.json() as Promise<IdiomDetail[]>) : []))
       .then((detailsList) => {
         const map: Record<string, IdiomDetail> = {};
+        const preferred = new Set<string>();
         for (const item of detailsList) {
           map[item.word] = item;
+          if (
+            item.source === "教育部《成語典》" ||
+            item.source === "台灣常用成語"
+          ) {
+            preferred.add(item.word);
+          }
         }
         setIdiomsDetails(map);
+        setPreferredWords(preferred);
       })
       .catch(() => {});
   }, [showToast]);
@@ -760,12 +772,16 @@ export default function Home() {
 
   // --- Used words Set for duplicate prevention ---
   const usedWords = useMemo(() => {
-    if (gameMode === "dungeon") {
-      return new Set(
-        history.filter((h) => h.chapter === chapter).map((h) => h.word)
-      );
+    const set = new Set<string>();
+    const items =
+      gameMode === "dungeon"
+        ? history.filter((h) => h.chapter === chapter)
+        : history;
+    for (const h of items) {
+      set.add(h.word);
+      if (h.dictKey) set.add(h.dictKey);
     }
-    return new Set(history.map((h) => h.word));
+    return set;
   }, [chapter, gameMode, history]);
 
   // --- Real-time Preview Calculation ---
@@ -843,13 +859,7 @@ export default function Home() {
   const selectedCellIdioms = useMemo(() => {
     if (!selectedCell) return [];
     const { row, col } = selectedCell;
-    return history.filter((item) => {
-      const len = item.word.length;
-      if (item.direction === "H") {
-        return item.row === row && col >= item.col && col < item.col + len;
-      }
-      return item.col === col && row >= item.row && row < item.row + len;
-    });
+    return history.filter((item) => doesIdiomCoverCell(item, row, col));
   }, [history, selectedCell]);
 
   // --- Helper: Pick 3 Available Relics ---
@@ -942,7 +952,13 @@ export default function Home() {
       return;
     }
 
-    const { alignedStart, normalizedWord, estimatedScore, comboMultiplier } = preview;
+    const {
+      alignedStart,
+      normalizedWord,
+      matchedDictKey,
+      estimatedScore,
+      comboMultiplier,
+    } = preview;
     const coords = getCoordinatesForWord(
       alignedStart.row,
       alignedStart.col,
@@ -1008,6 +1024,7 @@ export default function Home() {
     const newEntry: PlacedIdiom = {
       id: `${Date.now()}-${Math.random()}`,
       word: normalizedWord,
+      dictKey: matchedDictKey,
       row: alignedStart.row,
       col: alignedStart.col,
       direction,
@@ -1047,7 +1064,7 @@ export default function Home() {
       `${playerName}放置「${normalizedWord}」於 ${formatCoordLabel(
         alignedStart.row,
         alignedStart.col
-      )}（${direction === "H" ? "→" : "↓"}）${
+      )}（${DIRECTION_META[direction].arrow}）${
         comboMultiplier > 1 ? ` Combo ×${comboMultiplier}` : ""
       } +${estimatedScore} 分`,
       currentPlayer === 1 ? "p1" : "p2"
@@ -1374,6 +1391,7 @@ export default function Home() {
       const suggestion = findSmartHint({
         grid,
         charIndex,
+        preferredWords,
         usedWords,
         rockCells,
         inkCells,
@@ -1420,7 +1438,7 @@ export default function Home() {
         `💡 智慧提示（${suggestion.reason}）：${formatCoordLabel(
           suggestion.start.row,
           suggestion.start.col
-        )}（${suggestion.direction === "H" ? "→" : "↓"}）「${suggestion.word}」`,
+        )}（${DIRECTION_META[suggestion.direction].arrow}）「${suggestion.word}」`,
         "system"
       );
       if (desktopInputRef.current?.offsetParent !== null) {
@@ -1455,7 +1473,7 @@ export default function Home() {
     }
 
     if (selectedCell && selectedCell.row === row && selectedCell.col === col) {
-      setDirection((prev) => (prev === "H" ? "V" : "H"));
+      setDirection((prev) => cycleDirection(prev));
     } else {
       setSelectedCell({ row, col });
       if (grid[row][col] !== "") {

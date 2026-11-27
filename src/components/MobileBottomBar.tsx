@@ -3,11 +3,14 @@
 import React from "react";
 import {
   IconArrowDown,
+  IconArrowLeftDir,
   IconArrowRight,
+  IconArrowUp,
   IconBook,
   IconClose,
   IconLightbulb,
 } from "@/components/Icons";
+import { DIRECTION_META, DIRECTION_ORDER } from "@/lib/gameConfig";
 import { formatCoordLabel } from "@/lib/gameEngine";
 import type {
   Direction,
@@ -105,6 +108,19 @@ export function MobileBottomBar({
                   {preview.willDefuseBomb ? " · 拆彈!" : ""}
                   {preview.willInterceptPython ? " · 暈眩!" : ""}
                 </span>
+              ) : preview.suggestedDirection ? (
+                <button
+                  type="button"
+                  onClick={() => onDirectionChange(preview.suggestedDirection!)}
+                  className="compact-chip inline-flex items-center gap-1 text-xs font-semibold text-accent-primary cursor-pointer"
+                >
+                  <span className="text-red-600 dark:text-red-400 truncate">
+                    {preview.errorReason}
+                  </span>
+                  <span className="shrink-0 px-1.5 py-0.5 rounded bg-indigo-500/12 text-accent-primary font-bold">
+                    改用 {DIRECTION_META[preview.suggestedDirection].arrow}
+                  </span>
+                </button>
               ) : (
                 <span className="font-medium text-red-600 dark:text-red-400">
                   {preview.errorReason}
@@ -137,24 +153,42 @@ export function MobileBottomBar({
             )}
           </div>
 
-          <button
-            type="button"
-            disabled={!selectedCell || gameState !== "playing"}
-            onClick={() => onDirectionChange(direction === "H" ? "V" : "H")}
-            className="compact-chip shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-subtle border border-panel-border text-[11px] font-semibold text-text-primary cursor-pointer disabled:opacity-45"
+          <div
+            role="group"
+            aria-label="選擇輸入方向"
+            className="shrink-0 inline-flex items-center rounded-full bg-surface-subtle p-0.5 border border-panel-border"
           >
-            {direction === "H" ? (
-              <>
-                <IconArrowRight className="w-3.5 h-3.5 text-accent-primary" />
-                <span>橫向</span>
-              </>
-            ) : (
-              <>
-                <IconArrowDown className="w-3.5 h-3.5 text-accent-primary" />
-                <span>縱向</span>
-              </>
-            )}
-          </button>
+            {DIRECTION_ORDER.map((dir) => {
+              const meta = DIRECTION_META[dir];
+              const active = direction === dir;
+              const Icon =
+                dir === "H"
+                  ? IconArrowRight
+                  : dir === "V"
+                  ? IconArrowDown
+                  : dir === "HR"
+                  ? IconArrowLeftDir
+                  : IconArrowUp;
+              return (
+                <button
+                  key={dir}
+                  type="button"
+                  disabled={!selectedCell || gameState !== "playing"}
+                  onClick={() => onDirectionChange(dir)}
+                  aria-label={`${meta.label}（${meta.desc}）`}
+                  aria-pressed={active}
+                  title={`${meta.label}（${meta.desc}）`}
+                  className={`compact-chip w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-45 ${
+                    active
+                      ? "bg-accent-primary text-white shadow-2xs"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* IME-Safe Form Row (44px controls, 16px input font to avoid iOS zoom) */}
