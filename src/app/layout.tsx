@@ -16,6 +16,11 @@ export const metadata: Metadata = {
   title: "成語阿米巴 — 智慧接龍 × 地牢策略",
   description:
     "純前端、免聯網的中文成語跨字接龍遊戲：結合智慧自動對齊、Roguelike 遺物與三大首領戰、限時衝分與雙人領地對決。",
+  appleWebApp: {
+    capable: true,
+    title: "成語阿米巴",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
