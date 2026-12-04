@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @custom-variant dark {
-  &:where(:root:has(> head > meta[name="color-scheme"][content="dark"]) *) {
+  &:where(:root[data-color-scheme="dark"] *) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    &:where(:root:has(> head > meta[name="color-scheme"][content="light dark"]) *) {
+    &:where(:root:not([data-color-scheme="light"]):not([data-color-scheme="dark"]) *) {
       @slot;
     }
   }
@@ -15,11 +15,11 @@
   color-scheme: light dark;
   --target-size: 24px;
 
-  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+  &[data-color-scheme="dark"] {
     color-scheme: dark;
   }
 
-  &:has(> head > meta[name="color-scheme"][content="light"]) {
+  &[data-color-scheme="light"] {
     color-scheme: light;
   }
 
@@ -71,7 +71,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:has(> head > meta[name="color-scheme"][content="light dark"]) {
+  :root:not([data-color-scheme="light"]):not([data-color-scheme="dark"]) {
     --panel-bg: #131823;
     --panel-border: rgba(255, 255, 255, 0.09);
     --surface-subtle: #1b2232;
@@ -101,7 +101,7 @@
   }
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+:root[data-color-scheme="dark"] {
   --panel-bg: #131823;
   --panel-border: rgba(255, 255, 255, 0.09);
   --surface-subtle: #1b2232;

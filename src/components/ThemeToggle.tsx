@@ -12,11 +12,26 @@ function getSystemIsDark(): boolean {
 
 function getRenderedScheme(): ResolvedScheme {
   if (typeof document === "undefined") return "light";
+  const attr = document.documentElement.dataset.colorScheme;
+  if (attr === "dark" || attr === "light") return attr;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   const content = meta?.getAttribute("content");
-  if (content === "dark") return "dark";
-  if (content === "light") return "light";
+  if (content === "dark" || content === "light") return content;
   return getSystemIsDark() ? "dark" : "light";
+}
+
+function applyColorScheme(value: ResolvedScheme | "light dark"): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  if (value === "light" || value === "dark") {
+    root.dataset.colorScheme = value;
+    root.style.colorScheme = value;
+  } else {
+    delete root.dataset.colorScheme;
+    root.style.colorScheme = "light dark";
+  }
+  const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="color-scheme"]');
+  metas.forEach((meta) => meta.setAttribute("content", value));
 }
 
 function subscribeTheme(callback: () => void): () => void {
@@ -25,12 +40,9 @@ function subscribeTheme(callback: () => void): () => void {
 
   const handleStorage = (e: StorageEvent) => {
     if (e.key === "color-scheme" || e.key === null) {
-      const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-      if (meta) {
-        const next =
-          e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
-        meta.setAttribute("content", next);
-      }
+      const next =
+        e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
+      applyColorScheme(next);
       callback();
     }
   };
@@ -60,18 +72,17 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
   const handleToggle = () => {
     const systemDark = getSystemIsDark();
     const target: ResolvedScheme = scheme === "dark" ? "light" : "dark";
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
 
     try {
       if ((target === "dark") === systemDark) {
         localStorage.removeItem("color-scheme");
-        meta?.setAttribute("content", "light dark");
+        applyColorScheme("light dark");
       } else {
         localStorage.setItem("color-scheme", target);
-        meta?.setAttribute("content", target);
+        applyColorScheme(target);
       }
     } catch {
-      meta?.setAttribute("content", target);
+      applyColorScheme(target);
     }
 
     window.dispatchEvent(new Event("color-scheme-change"));
@@ -85,8 +96,8 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
       onClick={handleToggle}
       aria-label={isDark ? "切換至淺色模式" : "切換至深色模式"}
       title={isDark ? "切換至淺色模式" : "切換至深色模式"}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-input-bg border border-panel-border text-text-primary hover:border-accent-primary/60 active:scale-95 transition-all text-xs font-semibold cursor-pointer ${
-        compact ? "w-10 h-10 p-0" : "px-3 py-2 min-h-[40px]"
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-input-bg border border-panel-border text-text-primary hover:border-accent-primary/60 active:scale-95 transition-all text-xs font-semibold cursor-pointer touch-manipulation ${
+        compact ? "w-11 h-11 p-0" : "px-3 py-2 min-h-[44px]"
       }`}
     >
       {isDark ? <IconSun className="w-4 h-4 text-amber-400" /> : <IconMoon className="w-4 h-4 text-indigo-500" />}
